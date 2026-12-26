@@ -1,3 +1,4 @@
+
 # OpenHear
 
 An open-source, clean-room, ad-free Android companion utility for Bluetooth hearables, built with **Kotlin Multiplatform** shared code and **Compose Multiplatform** UI.

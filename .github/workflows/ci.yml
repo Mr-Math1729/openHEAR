@@ -3,12 +3,14 @@ name: CI
 on:
   push:
     branches: [main, master]
+    tags: ['v*']
   pull_request:
     branches: [main, master]
 
 permissions:
   contents: read
 
+jobs:
   build-and-test:
     name: Test and build Android
     runs-on: ubuntu-latest
@@ -16,10 +18,10 @@ permissions:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
@@ -33,7 +35,7 @@ permissions:
         run: sdkmanager "platforms;android-34" "build-tools;34.0.0"
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Run host unit tests
         run: ./gradlew :shared:testJvmTest --no-daemon
@@ -41,14 +43,45 @@ permissions:
       - name: Build debug APK and lint
         run: ./gradlew :androidApp:assembleDebug :androidApp:lintDebug --no-daemon
 
-      - name: Build unsigned release APK and bundle
-        run: ./gradlew :androidApp:assembleRelease :androidApp:bundleRelease --no-daemon
+      - name: Build unsigned release APK
+        run: ./gradlew :androidApp:assembleRelease --no-daemon
 
-      - name: Upload APKs and AAB as artifacts
-        uses: actions/upload-artifact@v4
+      - name: Upload APKs as artifacts
+        uses: actions/upload-artifact@v7
         with:
           name: apks
+          if-no-files-found: error
           path: |
-            androidApp/build/outputs/apk/debug/app-debug.apk
-            androidApp/build/outputs/apk/release/app-release-unsigned.apk
-            androidApp/build/outputs/bundle/release/*.aab
+            androidApp/build/outputs/apk/debug/*.apk
+            androidApp/build/outputs/apk/release/*.apk
+
+  publish:
+    name: Publish GitHub Release
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download APK artifacts
+        uses: actions/download-artifact@v8
+        with:
+          name: apks
+          path: artifacts
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: OpenHear ${{ github.ref_name }}
+          draft: false
+          prerelease: false
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: artifacts/**/*.apk
+          body: |
+            ## Artifacts
+
+            - `app-debug.apk` — Debug build (signed with debug key, directly installable)
+            - `app-release-unsigned.apk` — Unsigned release build (requires signing before installing on Android)

@@ -35,4 +35,30 @@ android {
     kotlin {
         jvmToolchain(17)
     }
+
+    // Signing configuration (optional - used in CI/CD when keystore is provided)
+    val storeFilePath = System.getProperty("storeFile")
+    val storePassword = System.getProperty("storePassword")
+    val keyAlias = System.getProperty("keyAlias")
+    val keyPassword = System.getProperty("keyPassword")
+
+    signingConfigs {
+        if (storeFilePath != null && file(storeFilePath).exists()) {
+            create("release") {
+                storeFile = file(storeFilePath)
+                storePassword = storePassword ?: ""
+                keyAlias = keyAlias ?: ""
+                keyPassword = keyPassword ?: ""
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            if (signingConfigs.names.contains("release")) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+            minifyEnabled = false
+        }
+    }
 }

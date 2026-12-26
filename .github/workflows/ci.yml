@@ -42,30 +42,8 @@ jobs:
       - name: Build debug APK and lint
         run: ./gradlew :androidApp:assembleDebug :androidApp:lintDebug --no-daemon
 
-      - name: Configure and build release APK and bundle
-        env:
-          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: |
-          set -e
-          mkdir -p androidApp/build/outputs/apk/release
-
-          # Decode and create the keystore file from base64 secret
-          if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > androidApp/keystore.jks
-            echo "Keystore created successfully"
-          else
-            echo "No keystore base64 provided - building unsigned release"
-          fi
-
-          # Build the release APK and AAB with signing system properties
-          ./gradlew :androidApp:assembleRelease :androidApp:bundleRelease --no-daemon \
-            -DstoreFile=androidApp/keystore.jks \
-            -DstorePassword="$KEYSTORE_PASSWORD" \
-            -DkeyAlias="$KEY_ALIAS" \
-            -DkeyPassword="$KEY_PASSWORD"
+      - name: Build unsigned release APK and bundle
+        run: ./gradlew :androidApp:assembleRelease :androidApp:bundleRelease --no-daemon
 
       - name: Upload APKs and AAB as artifacts
         uses: actions/upload-artifact@v3
@@ -73,7 +51,7 @@ jobs:
           name: apks
           path: |
             androidApp/build/outputs/apk/debug/app-debug.apk
-            androidApp/build/outputs/apk/release/app-release.apk
+            androidApp/build/outputs/apk/release/app-release-unsigned.apk
             androidApp/build/outputs/bundle/release/*.aab
 
   publish-candidate:
@@ -104,7 +82,7 @@ jobs:
             ## Artifacts
 
             - Debug APK: `app-debug.apk`
-            - Release APK: `app-release.apk`
+            - Release APK (unsigned): `app-release-unsigned.apk`
             - Android App Bundle: `.aab`
 
             ## Installation
